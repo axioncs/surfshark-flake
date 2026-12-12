@@ -30,6 +30,7 @@
   udev,
   alsa-lib,
   libglvnd,
+  libsecret,
   gjs,
   coreutils,
   procps,
@@ -64,6 +65,7 @@ let
     udev
     alsa-lib
     libglvnd
+    libsecret
     stdenv.cc.cc.lib
   ];
 in
@@ -81,6 +83,8 @@ stdenv.mkDerivation {
     makeWrapper
     wrapGAppsHook3
   ];
+
+  autoPatchelfIgnoreMissingDeps = [ "libc.musl-x86_64.so.1" ];
 
   buildInputs = electronLibs ++ [ gjs ];
 
@@ -102,7 +106,10 @@ stdenv.mkDerivation {
     mkdir -p "$out/opt"
     cp -r opt/Surfshark "$out/opt/Surfshark"
 
-    chmod 750 "$out/etc/openvpn/client" || true
+    test -f "$out/opt/Surfshark/resources/dist/resources/surfsharkd.js"
+    test -f "$out/opt/Surfshark/resources/dist/resources/surfsharkd2.js"
+    test -f "$out/opt/Surfshark/chrome-sandbox"
+
     chmod 4755 "$out/opt/Surfshark/chrome-sandbox" || true
     chmod 755 "$out/opt/Surfshark/resources/dist/resources/surfsharkd.js" || true
     chmod 744 "$out/opt/Surfshark/resources/dist/resources/surfsharkd2.js" || true
@@ -112,8 +119,11 @@ stdenv.mkDerivation {
     mkdir -p "$out/bin"
     ln -sf "$out/opt/Surfshark/surfshark" "$out/bin/surfshark"
 
+    sed -i "s|^Exec=.*|Exec=$out/bin/surfshark %U|" "$out/share/applications/surfshark.desktop"
+
     mkdir -p "$out/share/surfshark-vpn-config"
     cp -r etc/openvpn "$out/share/surfshark-vpn-config/"
+    chmod 750 "$out/share/surfshark-vpn-config/openvpn/client"
 
     runHook postInstall
   '';

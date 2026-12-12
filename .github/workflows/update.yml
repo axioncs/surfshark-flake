@@ -5,26 +5,25 @@ on:
     - cron: "0 6 * * *"
   workflow_dispatch: {}
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: surfshark-update
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   update:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: cachix/install-nix-action@v27
+      - uses: cachix/install-nix-action@v32
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
-
-      - name: Install jq
-        run: sudo apt-get update && sudo apt-get install -y jq
 
       - name: Run update script
         id: update
@@ -39,11 +38,11 @@ jobs:
           fi
 
       - name: Verify build
-        if: steps.update.outputs.changed == 'true'
+        if: steps.update.outcome == 'success' && steps.update.outputs.changed == 'true'
         run: nix build .#default --print-build-logs
 
       - name: Commit and push
-        if: steps.update.outputs.changed == 'true'
+        if: steps.update.outcome == 'success' && steps.update.outputs.changed == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

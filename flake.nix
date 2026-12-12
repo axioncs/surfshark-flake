@@ -32,6 +32,7 @@
         apps.default = {
           type = "app";
           program = "${self.packages.${system}.default}/bin/surfshark";
+          meta = self.packages.${system}.default.meta;
         };
       }
     )
