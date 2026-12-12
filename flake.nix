@@ -34,6 +34,44 @@
           program = "${self.packages.${system}.default}/bin/surfshark";
           meta = self.packages.${system}.default.meta;
         };
+
+        checks.nixos-module =
+          let
+            nixosConfig = (
+              nixpkgs.lib.nixosSystem {
+                inherit system;
+                modules = [
+                  self.nixosModules.default
+                  {
+                    services.surfshark-vpn.enable = true;
+                    nixpkgs.config.allowUnfree = true;
+                    system.stateVersion = "25.05";
+                  }
+                ];
+              }
+            ).config;
+            surfsharkdExec = toString nixosConfig.systemd.user.services.surfsharkd.serviceConfig.ExecStart;
+            surfsharkd2Exec =
+              toString nixosConfig.systemd.services.surfsharkd2.serviceConfig.ExecStart;
+            sandboxSource = toString nixosConfig.security.wrappers.chrome-sandbox.source;
+            hasSurfsharkPkg = builtins.any (
+              pkg: (pkg.pname or "") == "surfshark"
+            ) nixosConfig.environment.systemPackages;
+            hasOpenvpnPlugin = builtins.any (
+              plugin:
+              pkgs.lib.hasInfix "networkmanager-openvpn"
+                (pkgs.lib.toLower (plugin.pname or plugin.name or ""))
+            ) nixosConfig.networking.networkmanager.plugins;
+          in
+          assert nixosConfig.networking.networkmanager.enable;
+          assert hasSurfsharkPkg;
+          assert hasOpenvpnPlugin;
+          pkgs.runCommand "surfshark-nixos-module-check" { } ''
+            grep -Fq 'resources/dist/resources/surfsharkd.js' <<< ${pkgs.lib.escapeShellArg surfsharkdExec}
+            grep -Fq 'resources/dist/resources/surfsharkd2.js' <<< ${pkgs.lib.escapeShellArg surfsharkd2Exec}
+            grep -Fq 'opt/Surfshark/chrome-sandbox' <<< ${pkgs.lib.escapeShellArg sandboxSource}
+            touch "$out"
+          '';
       }
     )
     // {

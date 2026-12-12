@@ -39,7 +39,7 @@ jobs:
 
       - name: Verify build
         if: steps.update.outcome == 'success' && steps.update.outputs.changed == 'true'
-        run: nix build .#default --print-build-logs
+        run: nix flake check --print-build-logs
 
       - name: Commit and push
         if: steps.update.outcome == 'success' && steps.update.outputs.changed == 'true'
